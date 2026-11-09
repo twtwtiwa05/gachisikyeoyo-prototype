@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>같이시켜요 · 클릭 프로토타입 (데모)</title>
+  <meta name="description" content="같은 기숙사 학생끼리 배달 공동주문 인원을 모으고 송금 확인을 기록하는 모집 서비스의 클릭 프로토타입. 모든 데이터는 예시.">
+  <!-- 외부 의존은 Pretendard 웹폰트 하나. 실패해도 시스템 폰트로 동작 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="stage">
+    <aside id="demo" class="demo" aria-label="데모 조작"></aside>
+    <div class="phone" id="phone">
+      <div class="statusbar">
+        <b class="num" data-clock>20:52</b>
+        <button class="demo-pill" data-act="demoToggle" aria-label="데모 조작 열기">데모 · 예시 데이터</button>
+      </div>
+      <main id="screen" class="screen"></main>
+      <nav id="dock" class="dock" aria-label="하단 메뉴"></nav>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  <noscript>이 프로토타입은 자바스크립트가 필요해요.</noscript>
+  <script src="data.js"></script>
+  <script src="calc.js"></script>
+  <script src="icons.js"></script>
+  <script src="state.js"></script>
+  <script src="ui.js"></script>
+  <script src="screens-home.js"></script>
+  <script src="screens-join.js"></script>
+  <script src="screens-host.js"></script>
+  <script src="app.js"></script>
+  <script src="presets.js"></script>
+</body>
+</html>
