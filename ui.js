@@ -20,8 +20,13 @@ const lt = (text) => `<span class="ltag">${esc(text)}</span>`;
 
 const chipHtml = (cls, iconName, label) => `<span class="chip ${cls}">${icon(iconName, 14)}${label}</span>`;
 const chip = (status) => chipHtml(MEMBER_CHIP[status].cls, MEMBER_CHIP[status].icon, MEMBER_CHIP[status].label);
-const roomChip = (room) => `<span class="chip ${ROOM_CHIP_CLS[room.status]}">${ROOM_LABEL[room.status]}</span>`;
+const roomChip = (room) => `<span class="chip ${ROOM_CHIP_CLS[room.status]}">${roomLabel(room)}</span>`;
 const hotTag = () => `<span class="tag-hot">${icon('flame', 12)}HOT</span>`;
+
+/* 인증 표시: 배지(글자 포함)와 이름 옆 작은 표시. 이 앱의 모든 참여자는 가천대 인증을 마친 사람이다. */
+const vbadge = () => `<span class="vbadge">${icon('shield', 12)}가천대 인증</span>`;
+const vmark = () => `<span class="vmark" role="img" aria-label="가천대 인증">${icon('shield', 14)}</span>`;
+const avatar = (pid, size) => `<span class="avatar ${size || ''}" aria-hidden="true">${PEOPLE[pid].slice(-1)}</span>`;
 
 function appbar(title, sid, opts) {
   const o = opts || {};
@@ -72,19 +77,22 @@ function priceLadder(fee, from, to, now, mine, min) {
 /** 배달앱식 진행 단계: 모집 → 송금 확인 → 주문 → 수령. */
 function tracker(room) {
   if (room.status === 'cancelled') {
+    const why = room.closeReason === 'refund' ? `환불 ~${hhmm(room.refundDeadline)}` : `최소 ${room.min}명 미달`;
     return `<ol class="tracker is-cancel"><li class="done"><i></i><b>모집</b><span class="num">${hhmm(room.closedAt)}</span></li>
-      <li class="cancel"><i>${icon('x', 12)}</i><b>자동취소</b><span>최소 ${room.min}명 미달</span></li></ol>`;
+      <li class="cancel"><i>${icon('x', 12)}</i><b>${roomLabel(room)}</b><span class="num">${why}</span></li></ol>`;
   }
-  const order = ['recruiting', 'paying', 'ordered', 'received'];
-  const at = order.indexOf(room.status);
+  // 도착한 뒤에는 '수령' 단계가 진행 중이다 (사람마다 받았어요를 누르는 동안)
+  const finished = room.status === 'received';
+  const arrived = room.status === 'ordered' && state.now >= room.eta;
+  const at = finished || arrived ? 3 : ['recruiting', 'paying', 'ordered'].indexOf(room.status);
   const steps = [
     ['모집', at === 0 ? `~${hhmm(room.deadline)}` : hhmm(room.closedAt)],
     ['송금 확인', at === 1 ? `~${hhmm(room.payExpired && room.diffDeadline ? room.diffDeadline : room.payDeadline)}` : (at > 1 ? hhmm(room.orderedAt) : '')],
-    ['주문', at === 2 ? `도착 ${hhmm(room.eta)}` : (at > 2 ? hhmm(room.receivedAt) : '')],
-    ['수령', at === 3 ? '완료' : ''],
+    ['주문', at >= 2 ? `도착 ${hhmm(room.eta)}` : ''],
+    ['수령', finished ? hhmm(room.receivedAt) : (at === 3 ? `~${hhmm(room.pickupDeadline)}` : '')],
   ];
   return `<ol class="tracker">${steps.map(([label, time], i) => {
-    const cls = i < at || (i === 3 && at === 3) ? 'done' : (i === at ? 'now' : '');
+    const cls = i < at || (finished && i === 3) ? 'done' : (i === at ? 'now' : '');
     return `<li class="${cls}"><i>${cls === 'done' ? icon('check', 12) : ''}</i><b>${label}</b><span class="num">${time}</span></li>`;
   }).join('')}</ol>`;
 }
@@ -120,7 +128,7 @@ function memberChips(room, m) {
 function memberLine(room, m, meId, right) {
   const isMe = m.id === meId ? '<em class="me">나</em>' : '';
   return `<li class="member ${m.status}">
-    <div class="m-who"><span class="m-name"><b>${PEOPLE[m.id]}</b>${isMe}</span><span class="m-items">${esc(itemsText(room.storeId, m.items))}</span></div>
+    <div class="m-who"><span class="m-name"><b>${PEOPLE[m.id]}</b>${vmark()}${isMe}</span><span class="m-items">${esc(itemsText(room.storeId, m.items))}</span></div>
     <div class="m-state">${memberChips(room, m)}${right || ''}</div>
   </li>`;
 }

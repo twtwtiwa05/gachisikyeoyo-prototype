@@ -8,6 +8,7 @@
   <!-- 외부 의존은 Pretendard 웹폰트 하나. 실패해도 시스템 폰트로 동작 -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style-beta.css">
 </head>
 <body>
   <div class="stage">
@@ -15,10 +16,12 @@
     <div class="phone" id="phone">
       <div class="statusbar">
         <b class="num" data-clock>20:52</b>
-        <button class="demo-pill" data-act="demoToggle" aria-label="데모 조작 열기">데모 · 예시 데이터</button>
+        <span class="sb-right"><span id="ffpill"></span>
+          <button class="demo-pill" data-act="demoToggle" aria-label="데모 조작 열기">데모 · 예시 데이터</button></span>
       </div>
       <main id="screen" class="screen"></main>
       <nav id="dock" class="dock" aria-label="하단 메뉴"></nav>
+      <div id="overlay"></div>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </div>
   </div>
@@ -28,6 +31,8 @@
   <script src="icons.js"></script>
   <script src="state.js"></script>
   <script src="ui.js"></script>
+  <script src="screens-trust.js"></script>
+  <script src="screens-auth.js"></script>
   <script src="screens-home.js"></script>
   <script src="screens-join.js"></script>
   <script src="screens-host.js"></script>

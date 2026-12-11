@@ -3,15 +3,20 @@
 
 function storeHead(s, room) {
   const store = storeOf(room);
+  const total = menuTotal(room);
+  const minState = total >= store.minOrder
+    ? '<b class="ok-text">충족</b>' : `<b class="warn-text">${won(store.minOrder - total)} 더</b>`;
   return `<section class="store-head">
     <div class="sh-title">${thumb(store)}<div><h2>${store.name}${isHotRoom(room) ? hotTag() : ''}</h2>
-      <p class="muted">배달비 <span class="num">${won(store.fee)}</span>을 모인 인원이 나눠요</p></div></div>
+      <p class="muted">최소주문 <span class="num">${won(store.minOrder)}</span> · 배달비 <span class="num">${won(store.fee)}</span></p></div></div>
     <dl class="sh-meta">
       <div>${icon('clock', 16)}<dt>마감</dt><dd><b class="num">${hhmm(room.deadline)}</b> · <span data-left="${room.deadline}">${leftText(room.deadline - s.now)}</span></dd></div>
       <div>${icon('pin', 16)}<dt>수령</dt><dd>${esc(room.pickup)}</dd></div>
-      <div>${icon('host', 16)}<dt>방장</dt><dd>${PEOPLE[room.hostId]}</dd></div>
+      <div>${icon('bag', 16)}<dt>주문</dt><dd>지금 <span class="num">${won(total)}</span> · 최소주문 ${minState}</dd></div>
+      <div>${icon('host', 16)}<dt>방장</dt><dd><button class="host-link" data-act="sheet" data-arg="host:${room.hostId}">
+        ${PEOPLE[room.hostId]}${vbadge()}<span class="muted">방장 ${PROFILES[room.hostId].hosted}회</span>${icon('next', 16)}</button></dd></div>
     </dl>
-    ${seatLine(room)}
+    ${seatLine(room)}${lt('L8 p34 · 배민 최소주문금액 사례')}
   </section>`;
 }
 
@@ -78,7 +83,7 @@ function screenJoin(s, room) {
     ${cancelledNote}
     ${editing ? editPanel(room, m.items, s.draft) : livePanel(room, s.draft)}
     <section class="block"><h2>${editing ? '메뉴' : '메뉴 담기'}</h2>${menuList(room.storeId, s.draft, 'qty')}</section>
-    ${editing ? '' : membersBlock(room, meOf(s))}
+    ${editing ? '' : trustCard(room) + membersBlock(room, meOf(s))}
   </div>
   ${cartBar(itemCount(s.draft), draftTotal ? draftTotal + share : 0, action, note)}`;
 }
@@ -96,7 +101,7 @@ function screenJoined(s, room, m) {
       ${payBreakdown(room.storeId, m.items, calcShare(fee, count), count)}
       ${count < room.max ? `<p class="note">1명 더 오면 1인 배달비가 ${won(calcShare(fee, count + 1))}으로 내려가요</p>` : ''}
     </section>
-    ${membersBlock(room, meOf(s))}${logBlock(room)}
+    ${trustCard(room)}${membersBlock(room, meOf(s))}${logBlock(room)}
   </div>
   ${cta(`<div class="btn-row">${btn('leave', '참여 취소', { cls: 'ghost' })}${btn('editStart', '메뉴 수정', { cls: 'secondary' })}</div>`)}`;
 }
@@ -109,12 +114,19 @@ function screenClosed(s, room) {
 
 function screenCancelled(s, room) {
   const count = activeCount(room);
-  return `${appbar('모집 상세', 'S2 · 자동취소', { right: roomChip(room) })}
+  const isHost = room.hostId === meOf(s);
+  const refund = room.closeReason === 'refund';
+  const line = refund
+    ? statusLine('hot', '취소·환불', isHost
+      ? `${hhmm(room.refundDeadline)}까지 받은 돈을 모두 돌려보내 주세요. 늦어지면 운영자가 먼저 환불하고 기록이 남아요`
+      : `인원이 부족해 취소됐어요. 보낸 돈은 ${PEOPLE[room.hostId]}가 ${hhmm(room.refundDeadline)}까지 돌려보내요. 안 오면 운영자가 먼저 돌려드려요`)
+    : statusLine('hot', '자동취소', `${hhmm(room.closedAt)} 마감 때 ${count}명이 모였어요 (최소 ${room.min}명). 송금 전에 취소돼서 보낼 돈도, 돌려받을 돈도 없어요`);
+  return `${appbar('모집 상세', refund ? 'S4 · 취소·환불' : 'S2 · 자동취소', { right: roomChip(room) })}
   <div class="pad">
     ${tracker(room)}
-    ${statusLine('hot', '자동취소', `${hhmm(room.closedAt)} 마감 때 ${count}명이 모였어요 (최소 ${room.min}명). 송금 전에 취소돼서 보낼 돈도, 돌려받을 돈도 없어요`)}
+    ${line}
     <p class="next-step">다른 모집에 참여하거나 직접 모집을 열어 보세요</p>
-    ${lt('L7 p37 · 리허설 ④ 불가: 최소 인원 미달')}
+    ${lt(refund ? 'L7 p22 · 운영 전 기준: 이탈 뒤 인원 부족' : 'L7 p37 · 리허설 ④ 불가: 최소 인원 미달')}
     ${membersBlock(room, meOf(s), '참여했던 사람')}${logBlock(room)}
   </div>
   ${cta(btn('home', '다른 모집 보기'))}`;
@@ -136,9 +148,10 @@ function recalcPanel(room) {
   </section>`;
 }
 
-function payStatus(room, m) {
+function payStatus(room, m, now) {
   const host = PEOPLE[room.hostId];
   const owe = owedDiff(room, m);
+  const od = room.orderDeadline;
   if (m.status === 'dropped') {
     return statusLine('hot', '이탈', `${hhmm(room.payDeadline)}까지 송금하지 않아 이번 주문에서 빠졌어요. 보낸 돈이 없어 환불도 없어요`);
   }
@@ -147,15 +160,19 @@ function payStatus(room, m) {
     return statusLine('wait', '송금 대기', `${hhmm(room.payDeadline)}까지 방장 계좌로 보내주세요`, countdown(room.payDeadline, PAY_WINDOW));
   }
   if (m.status === 'sent') return statusLine('wait', '보냈어요', `${host}가 확인하면 '확인됨'으로 바뀌어요 · 송금 마감 ${hhmm(room.payDeadline)}`);
-  if (room.ordering) return statusLine('ok', '확인됨', `${host}가 가게 앱에서 주문하는 중이에요. 주문 화면이 올라오면 여기서 볼 수 있어요`);
-  return statusLine('ok', '확인됨', `내 자리 확정 · 모두 확인되면 ${host}가 주문해요 (송금 마감 ${hhmm(room.payDeadline)})`);
+  if (isOrderLate(room, now)) {
+    return statusLine('hot', '주문 지연', `${hhmm(od)}까지 주문 화면이 올라오지 않았어요. 운영자가 확인하고 있어요 · ${hhmm(od + REFUND_WINDOW)}까지 주문이 없으면 보낸 돈을 먼저 돌려드려요`);
+  }
+  if (room.ordering) return statusLine('ok', '확인됨', `${host}가 가게 앱에서 주문하는 중이에요 · ${hhmm(od)}까지 주문 화면이 올라와요`);
+  if (od) return statusLine('ok', '확인됨', `모두 확인됐어요 · ${host}가 ${hhmm(od)}까지 주문 화면을 올려요`);
+  return statusLine('ok', '확인됨', `내 자리 확정 · 모두 확인되면 ${host}가 ${mins(ORDER_WINDOW)} 안에 주문해요 (송금 마감 ${hhmm(room.payDeadline)})`);
 }
 
 function amountCard(room, m) {
   const owe = owedDiff(room, m);
   const paidRow = m.paid > 0 ? `<div><dt>이미 보낸 돈</dt><dd class="num">${won(m.paid)}</dd></div>` : '';
   return `<section class="block amount">
-    <p class="amount-label">${owe > 0 ? '더 보낼 돈 (차액)' : '보낼 돈'}</p>
+    <p class="amount-label">${owe > 0 ? '더 보낼 돈 (차액)' : (m.paid > 0 ? '보낸 돈' : '보낼 돈')}</p>
     <b class="amount-num num">${won(owe > 0 ? owe : memberDue(room, m))}</b>
     <dl class="bill">
       <div><dt>내 메뉴</dt><dd class="num">${won(itemsTotal(room.storeId, m.items))}</dd></div>
@@ -167,8 +184,10 @@ function amountCard(room, m) {
 
 function accountCard(room) {
   return `<section class="block account">
-    <div class="acc-who"><span class="muted">받는 사람</span><b>${PEOPLE[room.hostId]}</b></div>
+    <div class="acc-who"><span class="muted">받는 사람</span>
+      <button class="host-link" data-act="sheet" data-arg="host:${room.hostId}"><b>${PEOPLE[room.hostId]}</b>${vbadge()}${icon('next', 16)}</button></div>
     <div class="acc-row"><span class="num">${ACCOUNT}</span>${btn('copy', `${icon('copy', 16)}복사`, { cls: 'ghost sm' })}</div>
+    <p class="acc-holder">예금주 <b>${PROFILES[room.hostId].holder}</b>${chipHtml('c-ok', 'check', '학생증 이름과 일치')}</p>
     <p class="note">토스·카카오페이·계좌이체 모두 가능해요 ${lt('L6 p33 · 결제 기능 없이 송금 링크로 시작')}</p>
   </section>`;
 }
@@ -187,9 +206,9 @@ function screenPay(s, room) {
   <div class="pad">
     <p class="crumb">${storeOf(room).name} · <span class="num">${hhmm(room.closedAt)}</span> 마감(${reason}) · ${activeCount(room)}명</p>
     ${tracker(room)}
-    ${payStatus(room, m)}${lt('L5 p33 · "빠르게" 대신 구체 시각')}
+    ${payStatus(room, m, s.now)}${lt('L5 p33 · "빠르게" 대신 구체 시각')}
     ${recalcPanel(room)}
-    ${isActive(m) ? amountCard(room, m) + accountCard(room) : ''}
+    ${isActive(m) ? amountCard(room, m) + accountCard(room) + protectCard(room) : ''}
     ${membersBlock(room, meOf(s), `송금 현황 · ${okCount}/${guests.length}명 확인됨`)}${logBlock(room)}
   </div>
   ${action ? cta(action, m.status === 'joined' ? '송금한 뒤에 눌러 주세요. 방장이 확인하면 확정돼요' : '') : ''}`;

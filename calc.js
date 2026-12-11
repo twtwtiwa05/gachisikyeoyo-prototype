@@ -2,7 +2,7 @@
 /* 계산·포맷 순수 함수. 규칙 정본: harness/PRODUCT.md '계산 규칙'.
  * - 1인 배달비 = 배달비 ÷ 인원, 원 단위 버림
  * - 1인 결제액 = 내 메뉴 금액 + 1인 배달비
- * - 버림으로 남는 금액은 "방장 부담(처리 미정)"으로 표시 */
+ * - 버림으로 남는 1~2원은 방장 몫에 더한다 (12/11 결정안) */
 
 /** @param {number} fee @param {number} count @returns {number} */
 function calcShare(fee, count) {
@@ -51,7 +51,7 @@ function roomShare(room) {
   return calcShare(storeOf(room).fee, activeCount(room));
 }
 
-/** 이 사람이 내야 할 돈. 방장은 버림으로 남는 금액까지 부담(미정). */
+/** 이 사람이 내야 할 돈. 방장은 버림으로 남는 금액까지 낸다. */
 function memberDue(room, m) {
   const base = itemsTotal(room.storeId, m.items) + roomShare(room);
   const extra = m.status === 'host' ? calcRemainder(storeOf(room).fee, activeCount(room)) : 0;
@@ -67,6 +67,11 @@ function owedDiff(room, m) {
 function orderTotal(room) {
   const menus = activeMembers(room).reduce((sum, m) => sum + itemsTotal(room.storeId, m.items), 0);
   return menus + storeOf(room).fee;
+}
+
+/** 메뉴 합계 (배달비 제외). 가게 최소주문금액과 비교한다. */
+function menuTotal(room) {
+  return orderTotal(room) - storeOf(room).fee;
 }
 
 function isHotRoom(room) {
